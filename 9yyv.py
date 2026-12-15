@@ -48,6 +48,7 @@ import webview
 
 APP_TITLE = "9yyv Generate"
 APP_SUBTITLE = "مثبّت البورت"
+APP_VERSION = "1.3.2"
 
 ICON_PATH = "icon.ico"          # Used by the PyInstaller build command (--icon).
 LOGO_PATH = "LOGO_PATH.jpg"     # Full-window background image. Leave "" for plain white/black.
@@ -1639,6 +1640,47 @@ class Api:
             return {"ok": False, "error": "اختر ملف تشغيل nvngx_dlssnr.dll."}
         return {"ok": True, "path": str(chosen)}
 
+    def check_update(self) -> dict:
+        """Best-effort latest-release check against this repo's GitHub
+        releases. Never blocks startup: any failure just reports no update.
+        The running binary is never replaced from here; the UI only offers
+        to open the official release page where the user downloads the zip.
+        """
+        try:
+            request = urllib.request.Request(
+                "https://api.github.com/repos/rzvo/9yyv/releases/latest",
+                headers={"User-Agent": "9yyvGenerate", "Accept": "application/vnd.github+json"},
+            )
+            with urllib.request.urlopen(request, timeout=8) as response:
+                data = json.loads(response.read().decode("utf-8", "ignore"))
+            tag = str(data.get("tag_name") or "")
+            url = str(data.get("html_url") or "https://github.com/rzvo/9yyv/releases/latest")
+
+            def parts(value: str) -> tuple[int, ...]:
+                nums = re.findall(r"\d+", value)
+                return tuple(int(n) for n in (nums + ["0", "0", "0"])[:3])
+
+            return {
+                "ok": True,
+                "update_available": parts(tag) > parts(APP_VERSION),
+                "latest": tag,
+                "current": APP_VERSION,
+                "url": url,
+            }
+        except Exception as exc:
+            return {"ok": False, "update_available": False, "error": str(exc)}
+
+    def open_update_page(self, url: str) -> dict:
+        if not url.startswith("https://github.com/rzvo/9yyv/releases"):
+            return {"ok": False, "error": "رابط تحديث غير موثوق."}
+        try:
+            import webbrowser
+
+            webbrowser.open(url)
+            return {"ok": True}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
     def install(self, exe_path: str, edition: str = "standard", dlssnr_path: str | None = None, arabic_installer_path: str | None = None) -> dict:
         def log(message: str) -> None:
             self._call_js("__addLog", message)
@@ -1874,12 +1916,15 @@ HTML_TEMPLATE = r"""<!doctype html>
   .log-line.error { color: #ffffff; font-weight: 700; }
   .log-line.success { color: #ffffff; font-weight: 700; }
   .footer { color: #d0d0d0; font-size: 12px; line-height: 1.6; padding: 0 4px; }
-  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 20px; }
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 20px; overflow-y: auto; }
   .modal-backdrop[hidden] { display: none; }
-  .modal { width: min(500px, 100%); background: rgba(18,18,18,.94); backdrop-filter: blur(12px); border-radius: 16px; padding: 22px; border: 1px solid rgba(255,255,255,.16); }
+  .modal { width: min(500px, 100%); max-height: calc(100vh - 40px); display: flex; flex-direction: column; box-sizing: border-box; background: rgba(18,18,18,.94); backdrop-filter: blur(12px); border-radius: 16px; padding: 22px; border: 1px solid rgba(255,255,255,.16); }
   .modal h3 { margin: 0 0 8px; font-size: 18px; color: #ffffff; }
-  .modal p { margin: 0; color: #c4c4c4; font-size: 13.5px; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-line; }
+  .modal p { margin: 0; color: #c4c4c4; font-size: 13.5px; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-line; overflow-y: auto; min-height: 0; }
+  .modal-actions { flex-shrink: 0; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+  .update-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid rgba(143,240,180,.45); border-radius: 12px; background: rgba(20,35,28,.92); color: #dff7e8; font-size: 13px; }
+  .update-banner[hidden] { display: none; }
   .invalid { animation: shake .35s ease; border-color: #ffffff !important; box-shadow: 0 0 0 3px rgba(255,255,255,.25) !important; }
   @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
   @media (max-width: 640px) {
@@ -1977,6 +2022,11 @@ HTML_TEMPLATE = r"""<!doctype html>
       </div>
       <div class="pill" id="payloadPill"><span class="dot"></span><span id="payloadText">جارٍ فحص ملفات التطبيق…</span></div>
     </header>
+
+    <div id="updateBanner" class="update-banner" hidden>
+      <span id="updateText">يتوفر تحديث جديد للتطبيق.</span>
+      <button id="updateBtn" class="btn btn-dark" type="button">فتح صفحة التحميل</button>
+    </div>
 
     <div class="steps">
       <div class="stepchip active" id="stepChip1">1 — اختر البورت</div>
@@ -2083,10 +2133,10 @@ HTML_TEMPLATE = r"""<!doctype html>
   </div>
 
 <script>
-  const state = { detection: null, diagnosis: null, busy: false, confirmAction: "install" };
+  const state = { detection: null, diagnosis: null, busy: false, confirmAction: "install", updateUrl: null };
   const $ = (id) => document.getElementById(id);
   const els = {
-    pill: $("payloadPill"), payloadText: $("payloadText"), folderPath: $("folderPath"), pickCard: $("pickCard"),
+    pill: $("payloadPill"), payloadText: $("payloadText"), folderPath: $("folderPath"), pickCard: $("pickCard"), updateBanner: $("updateBanner"), updateText: $("updateText"), updateBtn: $("updateBtn"),
     detectBtn: $("detectBtn"), browseBtn: $("browseBtn"), detectCard: $("detectCard"),
     portPill: $("portPill"), exePath: $("exePath"), installDir: $("installDir"),
     cleanupGrid: $("cleanupGrid"), diagnosis: $("diagnosis"), installBtn: $("installBtn"), uninstallBtn: $("uninstallBtn"), progress: $("progress"),
@@ -2267,7 +2317,14 @@ HTML_TEMPLATE = r"""<!doctype html>
     els.confirmBtn.textContent = "تثبيت";
     let fixText = "ما لقينا مشاكل بجانب ملف التشغيل.";
     if (state.diagnosis && state.diagnosis.length) {
-      fixText = "تنبيهات التشخيص (راح تُعالج تلقائيًا عند التثبيت):\n" + state.diagnosis.map((i) => "- " + i.title).join("\n");
+      const important = state.diagnosis.filter((i) => i.severity && i.severity !== "info");
+      if (important.length) {
+        const shown = important.slice(0, 8);
+        fixText = "تنبيهات التشخيص (راح تُعالج تلقائيًا عند التثبيت):\n" + shown.map((i) => "- " + i.title).join("\n");
+        if (important.length > shown.length) {
+          fixText += "\n+ " + (important.length - shown.length) + " تنبيهات إضافية (التفاصيل في الخطوة 2)";
+        }
+      }
     }
     els.confirmBody.textContent =
       "راح تُثبّت ملفات التطبيق في:\n" + state.detection.install_dir + "\n\n" + fixText + "\n\nتأكد إن اللعبة مقفولة تمامًا، ثم أكمل؟";
@@ -2331,6 +2388,21 @@ HTML_TEMPLATE = r"""<!doctype html>
     setBusy(false);
   };
 
+  async function checkForUpdate() {
+    try {
+      const r = await api().check_update();
+      if (r && r.update_available) {
+        state.updateUrl = r.url;
+        els.updateText.textContent = "يتوفر تحديث " + (r.latest || "") + " — افتح صفحة التحميل لتحديث التطبيق.";
+        els.updateBanner.hidden = false;
+        addLog("يتوفر تحديث جديد للتطبيق: " + (r.latest || ""));
+      }
+    } catch (_) {}
+  }
+  els.updateBtn.addEventListener("click", async () => {
+    if (state.updateUrl && api()) await api().open_update_page(state.updateUrl);
+  });
+
   const minBtn = $("minBtn"), closeBtn = $("closeBtn");
   if (minBtn) minBtn.addEventListener("click", () => { if (api()) api().minimize_window(); });
   if (closeBtn) closeBtn.addEventListener("click", () => { if (api()) api().close_window(); });
@@ -2340,6 +2412,7 @@ HTML_TEMPLATE = r"""<!doctype html>
     if (bridgeReady || !api()) return false;
     setBusy(false);
     bridgeReady = await refreshPayload();
+    if (bridgeReady) checkForUpdate();
     return bridgeReady;
   }
   window.addEventListener("pywebviewready", initBridge);
