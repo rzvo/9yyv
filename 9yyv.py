@@ -1244,7 +1244,7 @@ def install_optiscaler(payload_dir: str | Path, exe_path: str | Path, log, runti
 
     log("تمت العملية. الملفات مثبّتة جنب ملف تشغيل البورت.")
     return {
-        "port_label": PORT_EXES[exe_path.name.lower()],
+        "port_label": PORT_EXES.get(exe_path.name.lower(), f"بورت جديد ({exe_path.name})"),
         "install_dir": str(install_dir),
         "removed": removed,
         "removed_files": removed_files,
@@ -1305,7 +1305,7 @@ def import_mod_package(exe_path: Path, package_path: Path, log) -> dict:
         raise ValueError("نوع حزمة المود غير مدعوم. اختر ملف تثبيت أو ملف مضغوط أو ملف مكتبة.")
 
     return {
-        "port_label": PORT_EXES[Path(exe_path).name.lower()],
+        "port_label": PORT_EXES.get(Path(exe_path).name.lower(), f"بورت جديد ({Path(exe_path).name})"),
         "install_dir": str(install_dir),
         "installed": installed,
     }
@@ -1434,7 +1434,7 @@ def uninstall_optiscaler(exe_path: str | Path, log, remove_arabic: bool = False)
 
     log("تمت العملية. حُذفت ملفات التطبيق من مجلد البورت.")
     return {
-        "port_label": PORT_EXES[exe_path.name.lower()],
+        "port_label": PORT_EXES.get(exe_path.name.lower(), f"بورت جديد ({exe_path.name})"),
         "install_dir": str(install_dir),
         "removed": removed,
         "kept_dxgi_localized": keep_dxgi,
