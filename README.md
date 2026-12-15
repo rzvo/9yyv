@@ -1,54 +1,72 @@
-9yyv Generate - Port Installer
-================================
+9yyv Generate v1.3.1 — مثبّت الفريم جينرشن للبورتات
+================================================
 
-WHAT IT DOES
-------------
-9yyv Generate prepares your port folder automatically in one step:
+هذا التطبيق يثبّت ملفات الفريم جينرشن (OptiScaler) جنب ملف تشغيل البورت،
+ويضبط الإعدادات حسب كرت الشاشة، مع نسخ احتياطي (.bak) قبل أي تغيير،
+ومن دون لمس ملفات اللعبة الأساسية.
 
-1. You select the port folder (or drop it anywhere on the window).
-2. The tool detects the port executable by itself.
-3. It checks the files beside the executable and reports any likely
-   cause of failure (conflicting leftover folders/files, an older
-   copy, missing files, or errors recorded in the log).
-4. After you confirm, it removes the conflicting items and installs
-   everything beside the port executable.
+قائمة التطبيق داخل اللعبة تُفتح بزر الإدخال (Insert).
 
-HOW TO USE
-----------
-1. Close the game/port before installing.
-2. Run "9yyv Generate.exe".
-3. Select the port folder with Browse, paste its path and press
-   Enter, or drag & drop the folder onto the window.
-4. Review the detection result and the issues list.
-5. Click Install and confirm the suggested fixes.
+ما الجديد في v1.3.1
+--------------------
+- تعايش كامل مع تعريب Odin: اكتشاف لودره (hid.dll + مجلد Arabic) وقائمة
+  مود منيو Odin (xinput1_4.dll + oden_modmenu.dll) وحفظ كل ملفاتهما — لم
+  تعد الأداة تحذف تعريبًا أو مود منيو عند التثبيت أو الإزالة الافتراضية.
+- كشف عام لأي تعريب/مود منيو/لودر غريب (معراب أو Odin أو غيرهما):
+  أي لودر جذري غريب أو علامات مود منيو معروفة تُحفظ ولا تُستبدل تلقائيًا.
+- كشف عام للبورتات: القائمة المعروفة أولًا (Larp/Vodka)، ثم أي رنر حديث
+  بأدلة مجلد تشغيل (shader-replace/streamline/dlss/D3D12/bindings.ini)
+  يُكتشف تلقائيًا ويُعرض كـ«بورت جديد».
+- إزالة زر «استيراد حزمة مود» — لم يعد له لزوم.
+- إزالة خيار فتح مثبت معراب وخيار حذف التعريب عند الإزالة: الأداة لا
+  تثبّت أي تعريب ولا تحذفه. ثبّت التعريب الذي تريده (معراب أو Odin)
+  بنفسك من مصدره الرسمي قبل التثبيت أو بعده، والأداة تحافظ عليه.
+- الإزالة الافتراضية تحذف ملفات التطبيق فقط؛ التعريب والمود منيو يبقون كما هم.
+- أيقونة الأداة القديمة المستقلة (مختلفة عن أيقونة البورت).
+- إصلاح خلل كان يمنع فتح الواجهة في بناء سابق.
 
-The first launch can take 10-20 seconds because everything is
-packed inside the single exe file. This is normal.
+البورتات المدعومة
+----------------
+- معروفة ومختبرة: Larp (bin\larp.exe) وVodka (vodka.exe).
+- مكتشفة تلقائيًا: أي مجلد رنر بملف تشغيل وأدلة تشغيل DX12 (مثل
+  shader-replace وstreamline وdlss وD3D12 وbindings.ini)، ويُعرض عند
+  اكتشافه كـ«بورت جديد» غير مختبر رسميًا من قبلنا.
 
-REQUIREMENTS
-------------
-- Windows 10/11 (64-bit)
-- Microsoft Edge WebView2 runtime (built into Windows 11 and most
-  current Windows 10 installations)
-- No Python installation is needed.
+تعارضات معروفة
+--------------
+- مزوّد فريم جينرشن آخر مفعّل بنفس الوقت (Odin ExtFG/DLSS5 F5، أو
+  MFG Unlocker الأصلي): اختر مزوّدًا واحدًا فقط؛ الأداة لا تحذف ملفات
+  الآخر لكن المزودين لا يجتمعان على نفس مسار التوليد.
+- لودر جذر غريب بدون سلسلة معروفة (لا OptiScalerChain ولا dxgi_chain):
+  تُحفظ ملفاته ولا يُستبدل تلقائيًا، وقد لا يعمل الفريم جينرشن حتى يُثبّت
+  المود منيو بوضع version/xinput/mods أو بسلسلة معراب.
+- مجلد لعبة خام بلا ملف تشغيل رنر ولا أدلة تشغيل: غير مدعوم — اختر مجلد
+  البورت أو مجلد bin الداخلي.
+- نظام 64-bit فقط (ويندوز 10/11 ‏64-bit).
 
-FIRST-RUN NOTES
----------------
-- Windows SmartScreen may warn because the exe is not signed.
-  Click "More info" -> "Run anyway".
-- If the port folder is inside Program Files, run the tool as
-  administrator (right-click -> Run as administrator).
+التعريبات والمود منيو المقبولة
+--------------------------------
+- تعريب معراب + قائمة Menyoo بسلسلة OptiScalerChain.
+- تعريب Odin (hid.dll + مجلد Arabic) + قائمة Odin (xinput1_4.dll +
+  oden_modmenu.dll + menyooStuff).
+- أي تعريب/مود منيو آخر يترك علامات معروفة (menyooStuff، dxgi_chain،
+  مجلد mods، بروكسيات version/xinput/hid، بيانات *_ar): يُكتشف ويُحفظ.
 
-TROUBLESHOOTING
----------------
-- The header pill should show "Payload ready". If it does not,
-  re-download and re-extract the zip.
-- The issues list names the exact file beside your executable
-  that can cause a failure. Install applies the suggested fixes
-  after your confirmation.
-- Make sure the game is fully closed before installing.
+طريقة الاستخدام
+----------------
+1. أغلق اللعبة واللانشر تمامًا.
+2. فك ضغط الحزمة في مجلد مستقل، وشغّل «9yyv Generate.exe» من هناك.
+   لا تنسخ ملف التطبيق وحده داخل مجلد البورت ولا تشغّله من مجلد اللعبة.
+3. اختر مجلد البورت (أو مجلد bin داخله) — تصفح أو لصق المسار أو سحب وإفلات.
+4. راجع نتيجة الكشف والتشخيص، ثم اضغط «تثبيت / تحديث التطبيق».
+5. شغّل اللعبة: قائمة التطبيق تُفتح بزر الإدخال (Insert).
 
-CONTACT
+الإزالة
 -------
-Discord:   9yyv
-Instagram: zlsm
+«إزالة التطبيق من البورت» تحذف ملفات هذا التطبيق فقط، وتترك أي تعريب
+ومود منيو مثبّتًا كما هو دائمًا.
+
+متطلبات: ويندوز 10/11 ‏64-bit وكرت شاشة متوافق مع البورت المختار.
+التثبيت الأساسي لا يحتاج إنترنت — كل الملفات مدمجة داخل التطبيق.
+
+Discord: 9yyv • Instagram: zlsm
