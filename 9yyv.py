@@ -35,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -1162,15 +1163,39 @@ def install_optiscaler(payload_dir: str | Path, exe_path: str | Path, log, runti
 
     # Clean migration: move the previous OptiScaler folder aside so stale
     # files from older versions cannot conflict with the fresh copy.
+    # Locked DLLs (game/overlay still holding a file, or a read-only
+    # attribute) must never abort the whole install with a raw WinError:
+    # retry after clearing read-only, and if a file stays locked park the
+    # old folder under a timestamped name and continue with a warning.
     old_opti_dir = install_dir / "OptiScaler"
     if old_opti_dir.is_dir():
         backup_dir = install_dir / "OptiScaler.bak"
-        if backup_dir.exists():
-            shutil.rmtree(old_opti_dir)
-            log("تم حذف مجلد التطبيق السابق (النسخة الاحتياطية موجودة من قبل).")
-        else:
-            old_opti_dir.rename(backup_dir)
-            log("تم نقل مجلد التطبيق السابق إلى OptiScaler.bak.")
+
+        def _retry_remove(func, path, _exc):
+            try:
+                os.chmod(path, 0o666)
+            except OSError:
+                pass
+            func(path)
+
+        try:
+            if backup_dir.exists():
+                shutil.rmtree(old_opti_dir, onexc=_retry_remove)
+                log("تم حذف مجلد التطبيق السابق (النسخة الاحتياطية موجودة من قبل).")
+            else:
+                old_opti_dir.rename(backup_dir)
+                log("تم نقل مجلد التطبيق السابق إلى OptiScaler.bak.")
+        except PermissionError as exc:
+            locked_name = getattr(exc, "filename", None) or str(old_opti_dir)
+            parked = install_dir / f"OptiScaler.locked-{int(time.time())}"
+            try:
+                old_opti_dir.rename(parked)
+                log(f"تنبيه: ملف مقفول ({Path(locked_name).name}) — نُقل المجلد القديم إلى {parked.name} وسيتم التثبيت بشكل نظيف. احذف المجلد المُركّن بعد إغلاق اللعبة نهائيًا.")
+            except PermissionError:
+                raise RuntimeError(
+                    f"ملف مقفول أثناء تحديث مجلد التطبيق: {locked_name}\n"
+                    "سكّر اللعبة واللانشر وبرامج التراكب تمامًا (تحقق من مدير المهام أن العملية انتهت)، ثم عاود التثبيت."
+                ) from exc
         removed.append("OptiScaler (previous)/")
 
     copied = []
@@ -1192,10 +1217,16 @@ def install_optiscaler(payload_dir: str | Path, exe_path: str | Path, log, runti
             log("تم الحفاظ على ملف dxgi.dll الحالي (التعريب موجود)")
             continue
         log(f"جارٍ نسخ: {item_name}")
-        if source.is_dir():
-            shutil.copytree(source, destination, dirs_exist_ok=True)
-        else:
-            shutil.copy2(source, destination)
+        try:
+            if source.is_dir():
+                shutil.copytree(source, destination, dirs_exist_ok=True)
+            else:
+                shutil.copy2(source, destination)
+        except PermissionError as exc:
+            raise RuntimeError(
+                f"ملف مقفول أثناء النسخ: {getattr(exc, 'filename', None) or destination}\n"
+                "سكّر اللعبة واللانشر وبرامج التراكب تمامًا (تحقق من مدير المهام أن العملية انتهت)، ثم عاود التثبيت."
+            ) from exc
         copied.append(item_name)
 
     if preserved_font:
