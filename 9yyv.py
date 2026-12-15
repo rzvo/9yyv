@@ -206,8 +206,8 @@ def port_result(exe_path: Path) -> dict:
     }
 
 
-GENERIC_PORT_BLOCKED = ("setup", "uninstall", "unins", "install", "update", "9yyv generate", "oden", "hub", "launcher")
-GENERIC_PORT_KEYWORDS = ("larp", "vodka", "whiskey", "darner", "victory", "mandy", "vesper", "gimzzy", "scarlett", "stella")
+GENERIC_PORT_BLOCKED = ("setup", "uninstall", "unins", "install", "update", "9yyv generate", "oden", "hub", "launcher", "silent")
+GENERIC_PORT_KEYWORDS = ("larp", "vodka", "whiskey", "darner", "victory", "mandy", "vesper", "gimzzy", "scarlett", "stella", "absolut")
 
 
 def _generic_port_candidate(folder: Path) -> Path | None:
