@@ -93,8 +93,8 @@ FG_PREV_FOLDER = "stella-fg"
 FG_PREV2_FOLDER = "9yyv-fg"
 FG_LEGACY_FOLDER = "OptiScaler"
 FG_INI = "OptiScaler.ini"
-ENGINE_EXES = {"9yyv.exe", "stella.exe", "9yyv.exe", "whiskey.exe", "larp.exe"}
-PORT_EXES = {"larp.exe": "Larp", "vodka.exe": "Vodka"}
+ENGINE_EXES = {"9yyv.exe", "stella.exe", "whiskey.exe", "larp.exe", "absolut.exe"}
+PORT_EXES = {"larp.exe": "Larp", "vodka.exe": "Vodka", "absolut.exe": "Absolut"}
 
 # DLSS5 edition downloads these at install time and verifies their SHA-256.
 DLSS5_F5_URL = "https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass/releases/download/v0.1.42/v0.1.42-Optiscaler-F5.zip"
@@ -621,7 +621,11 @@ def diagnose_port(payload_dir: str | Path, exe_path: str | Path) -> dict:
 
     for item in scan_conflicts(install_dir):
         if item["found"]:
-            add("error", f"مجلد متضارب: {item['name']}", "لازم ينجلي قبل ما يشتغل البورت بشكل صحيح — التثبيت بيشيله.")
+            entry = Path(item["path"])
+            if entry.is_dir() and any(p.is_file() for p in entry.rglob("*.dll")):
+                add("info", f"مجلد تشغيل موجود: {item['name']}", "يحتوي مكتبات تشغيل للبورت؛ راح نحافظ عليه ولا نحذفه.")
+            else:
+                add("error", f"مجلد متضارب: {item['name']}", "لازم ينجلي قبل ما يشتغل البورت بشكل صحيح — التثبيت بيشيله.")
 
     if (install_dir / "menyooStuff").is_dir() or (install_dir / "dxgi_chain.dll").is_file():
         if arabic:
@@ -1124,6 +1128,9 @@ def install_optiscaler(payload_dir: str | Path, exe_path: str | Path, log, runti
             log(f"{item['name']}: غير موجود")
             continue
         entry = Path(item["path"])
+        if entry.is_dir() and any(p.is_file() for p in entry.rglob("*.dll")):
+            log(f"تم الحفاظ على مجلد التشغيل: {entry.name}")
+            continue
         if entry.is_dir():
             shutil.rmtree(entry)
             log(f"تم حذف المجلد: {entry.name}")
@@ -1256,7 +1263,7 @@ def install_optiscaler(payload_dir: str | Path, exe_path: str | Path, log, runti
 def import_mod_package(exe_path: Path, package_path: Path, log) -> dict:
     """Import a user-chosen mod package (.exe installer, .zip, or single .dll)."""
     install_dir = Path(exe_path).parent
-    if Path(exe_path).name.lower() not in PORT_EXES or not Path(exe_path).is_file():
+    if not Path(exe_path).is_file() or not is_supported_exe(Path(exe_path)):
         raise ValueError(f"ما لقينا ملف تشغيل البورت:\n{exe_path}")
     if not package_path.is_file():
         raise FileNotFoundError(f"ما لقينا حزمة المود:\n{package_path}")
